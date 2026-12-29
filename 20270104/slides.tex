@@ -9,6 +9,17 @@
 \usepackage{graphicx}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,babel,fit,positioning}
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  flow/.style={->,thick,black!65},
+  stage/.style={draw=#1!60!black,fill=#1!15,rounded corners=2pt,thick,align=center},
+  chainbox/.style={stage=#1,minimum width=27mm,minimum height=13mm},
+  cibox/.style={stage=#1,minimum width=17mm,minimum height=9mm},
+  commit/.style={circle,draw=#1!60!black,fill=#1!45,thick,minimum size=3.6mm,inner sep=0pt},
+  commit/.default=blue
+}
 
 \usetheme{Madrid}
 \usecolortheme{seahorse}
@@ -106,10 +117,10 @@
     \end{column}
   \end{columns}
   \vfill
-  \begin{alertblock}{Сьогодні}
+  \begin{block}{Сьогодні}
     Для простоти говоримо лише про ПЗ загального призначення. Більшість порад, мабуть,
     підійде і для \textbf{власних проєктів та аналізів}.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 \begin{frame}{ПЗ загального призначення: приклади}
@@ -142,15 +153,15 @@
     \item Типовий ланцюжок:
   \end{itemize}
   \begin{center}
-    \footnotesize
-    \setlength{\tabcolsep}{5pt}
-    \begin{tabular}{ccccccc}
-      \textbf{генерація подій} & $\xrightarrow{\text{HepMC3}}$ & \textbf{детектор} &
-        $\longrightarrow$ & \textbf{реконструкція} & $\xrightarrow{\text{ROOT}}$ &
-        \textbf{аналіз} \\
-      Pythia, Herwig, Sherpa & & Geant4 & & ПЗ експерименту & & ROOT \\
-      (+ LHAPDF) & & & & (+ FastJet) & & \\
-    \end{tabular}
+    \begin{tikzpicture}[node distance=11mm,every node/.style={font=\footnotesize}]
+      \node[chainbox=blue]  (gen) {\textbf{генерація подій}\\Pythia, Herwig,\\Sherpa, LHAPDF};
+      \node[chainbox=orange,right=of gen] (det) {\textbf{детектор}\\Geant4};
+      \node[chainbox=red,right=of det] (rec) {\textbf{реконструкція}\\ПЗ експерименту,\\FastJet};
+      \node[chainbox=green,right=of rec] (ana) {\textbf{аналіз}\\ROOT};
+      \draw[flow] (gen) -- node[above,font=\tiny] {HepMC3} (det);
+      \draw[flow] (det) -- (rec);
+      \draw[flow] (rec) -- node[above,font=\tiny] {ROOT} (ana);
+    \end{tikzpicture}
   \end{center}
   \begin{itemize}
     \item Він працює, лише якщо всі частини \textbf{сумісні}:
@@ -257,9 +268,9 @@
         \item Гарна нова мова --- добрий вибір для \textbf{нового} проєкту, якщо вона
           сумісна з рештою
       \end{itemize}
-      \begin{alertblock}{Висновок}
+      \begin{block}{Висновок}
         Мова програмування --- це інструмент. Обирайте її для задачі, а не задачу для неї.
-      \end{alertblock}
+      \end{block}
     \end{column}
     \begin{column}{0.42\textwidth}
       \centering
@@ -268,10 +279,11 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Чи переживе аналіз лише на Python епоху ШІ?}
+\begin{frame}{Чи зміниться щось в епоху ШІ?}
+  \textbf{Так}, і це тема для \textbf{окремої лекції}. Тут лише один приклад --- аналіз на Python:
   \begin{itemize}
     \item Головна перевага Python: на ньому \textbf{легко писати} людині
-    \item Але тепер програму можна описати звичайною мовою, а код напише ШІ
+    \item Тепер програму можна описати звичайною мовою, а код напише ШІ
     \item Простота синтаксису вже не така важлива, а швидкість важлива, як і раніше
     \item Python --- одна з \textbf{найповільніших} мов, які використовують у ФВЕ
   \end{itemize}
@@ -283,10 +295,10 @@
         треба завжди. Зате компілятор знаходить частину помилок ще до запуску
     \end{itemize}
   \end{block}
-  \begin{alertblock}{Висновок}
-    Якщо код пише ШІ, логічно просити одразу \textbf{найшвидшу} мову: C++, Fortran, Rust,
-    Julia. Аналізи лише на Python можуть зникнути так само швидко, як і з'явилися.
-  \end{alertblock}
+  \begin{block}{Висновок}
+    ШІ змінює те, \textbf{як ми обираємо інструменти}. Якщо код пише він, логічно просити одразу
+    \textbf{швидку} мову: C++, Fortran, Rust, Julia.
+  \end{block}
 \end{frame}
 
 \begin{frame}{Як мови працюють разом}
@@ -294,7 +306,6 @@
     \item \textbf{C++ $\leftrightarrow$ Python}: швидкий код на C++, зручний інтерфейс на Python
     \begin{itemize}
       \item cppyy~\cite{cppyy} (PyROOT), pybind11~\cite{pybind11}, Cython~\cite{Cython}, SWIG~\cite{SWIG}
-      \item \textit{Особисто я не бачу сенсу в довгих програмах на Python, але є й інші думки}
     \end{itemize}
     \item \textbf{C++ $\leftrightarrow$ Fortran}: через інтерфейс мови C
     \begin{itemize}
@@ -399,7 +410,7 @@ g++ main.cpp mass.o -lgfortran -o demo
     \begin{column}{0.80\textwidth}
       \begin{block}{Висновок}
         Meson і Bazel --- добрі системи, але у ФВЕ їх майже не використовують. Сумісність
-        важливіша, тому для нового проєкту на C++ беріть CMake. \textbf{Не використовуйте Autotools}.
+        важливіша, тому для нового проєкту на C++ беріть CMake. \textbf{За можливості не використовуйте Autotools}.
       \end{block}
       \small
       \textbf{Де навчитися}: курс H.~Schreiner <<More Modern CMake>>~\cite{SchreinerCourse}
@@ -435,10 +446,10 @@ g++ main.cpp mass.o -lgfortran -o demo
   \end{tabular}
   \vfill
   \normalsize
-  \begin{alertblock}{Принцип}
+  \begin{block}{Принцип}
     Описуйте, \textbf{що} потрібно зібрати, а не \textbf{якими опціями}: опції для
     кожної системи підбере CMake.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 \begin{frame}[fragile]{Той самий приклад із CMake}
@@ -534,9 +545,9 @@ target_compile_features(demo PRIVATE cxx_std_17)
     \end{column}
   \end{columns}
   \vfill
-  \begin{alertblock}{Висновок}
+  \begin{block}{Висновок}
     Добрий код пишуть ті, хто сам ним користується і хоче, щоб він працював.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 %----------------------------------------------------------------------
@@ -560,14 +571,14 @@ target_compile_features(demo PRIVATE cxx_std_17)
     \item \textbf{Дисципліна важливіша за пристрасть}: фізики-ядерники, мабуть,
       добре це знають
   \end{itemize}
-  \begin{alertblock}{Потрібно багато дисципліни}
+  \begin{block}{Потрібно багато дисципліни}
     \begin{itemize}
       \item Контроль версій (git) з першого дня, малі зрозумілі коміти
       \item Тести й автоматична збірка (CI) для кожної зміни
       \item Попередження компілятора виправляти, а не ігнорувати
       \item Перегляд коду колегами, єдиний стиль, документація
     \end{itemize}
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 \begin{frame}[fragile]{Системи контролю версій}
@@ -577,17 +588,43 @@ target_compile_features(demo PRIVATE cxx_std_17)
     \item Їх багато: CVS~\cite{CVS}, Subversion (SVN)~\cite{SVN}, Mercurial~\cite{Mercurial}, Git~\cite{Git}, \dots
     \item Але \textbf{git домінує}, у ФВЕ також; CVS і SVN трапляються у старих проєктах
   \end{itemize}
-  \begin{alertblock}{Для простоти}
+  \begin{block}{Для простоти}
     Використовуйте git.
-  \end{alertblock}
-  Щоденний цикл роботи:
-\begin{lstlisting}[language=bash]
+  \end{block}
+  \begin{columns}[c]
+    \begin{column}{0.52\textwidth}
+      Щоденний цикл роботи:
+\begin{lstlisting}[language=bash,basicstyle=\ttfamily\scriptsize]
 git clone https://github.com/zenaiev/hep_2026.git
-git switch -c my-feature        # new branch
+git switch -c my-feature     # new branch
 git add file.cpp
 git commit -m "Fix the mass calculation"
-git push -u origin my-feature   # then open a pull/merge request
+git push -u origin my-feature
+# then open a pull/merge request
 \end{lstlisting}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[every node/.style={font=\scriptsize}]
+        \foreach \x/\n in {0/a,1.2/b,3.6/c} \node[commit] (\n) at (\x,0) {};
+        \node[commit=green] (m) at (5.1,0) {};
+        \node[commit=orange] (f1) at (2.2,1.15) {};
+        \node[commit=orange] (f2) at (3.5,1.15) {};
+        \draw[thick,blue!60!black] (a) -- (b) -- (c) -- (m) -- ++(0.7,0);
+        \draw[thick,orange!70!black] (b) to[out=60,in=180] (f1);
+        \draw[thick,orange!70!black] (f1) -- (f2);
+        \draw[thick,orange!70!black,->] (f2) to[out=0,in=120] (m);
+        \node[below=1mm of a,anchor=north west,xshift=-2mm] {\texttt{main}};
+        \node[above=0.5mm of f1,xshift=6mm] {гілка \texttt{my-feature}};
+        \node[below=1mm of c] {зміни інших};
+        \node[below=1mm of m] {merge};
+        \node[anchor=west,align=left] at (4.75,1.05) {pull\\request};
+      \end{tikzpicture}
+
+      \smallskip
+      {\footnotesize Кружечок --- це коміт}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 \begin{frame}{Де живе код: GitHub і GitLab}
@@ -651,9 +688,9 @@ git push -u origin my-feature   # then open a pull/merge request
   \vfill
   \begin{columns}[c]
     \begin{column}{0.60\textwidth}
-      \begin{alertblock}{Порада}
+      \begin{block}{Порада}
         Спершу подивіться, як команда працює, і поговоріть з людьми, а потім надсилайте код.
-      \end{alertblock}
+      \end{block}
     \end{column}
     \begin{column}{0.36\textwidth}
       \centering
@@ -668,18 +705,33 @@ git push -u origin my-feature   # then open a pull/merge request
 \begin{frame}{Безперервна інтеграція (CI): що це і як працює}
   \textbf{CI} (Continuous Integration): кожну зміну коду автоматично збирають і
   перевіряють на сервері, а не лише на комп'ютері автора.
-  \begin{block}{Як це працює}
-    \begin{enumerate}
-      \item Ви робите \texttt{git push} або відкриваєте pull/merge request
-      \item Сайт читає налаштування CI --- це звичайний \textbf{текстовий файл} у
-        визначеному місці репозиторію:\\
-        GitHub~\cite{GitHubActions}: \texttt{.github/workflows/*.yml},
-        GitLab~\cite{GitLabCI}: \texttt{.gitlab-ci.yml}
-      \item Окрема машина (runner) бере \textbf{чисте} середовище, часто контейнер
-      \item Вона виконує ваші команди: збірка, тести, перевірки
-      \item Результат видно біля коміту: успіх або помилка з журналом
-    \end{enumerate}
-  \end{block}
+  \begin{center}
+    \begin{tikzpicture}[node distance=7mm,every node/.style={font=\footnotesize}]
+      \node[cibox=blue] (push) {\texttt{git push},\\pull request};
+      \node[cibox=orange,right=11mm of push] (build) {збірка};
+      \node[cibox=orange,right=of build] (test) {тести};
+      \node[cibox=orange,right=of test] (check) {перевірки};
+      \node[draw=black!50,dashed,rounded corners,fit=(build)(check),inner sep=2.5mm,
+        label={[font=\scriptsize]above:окрема машина (runner), \textbf{чисте} середовище}] (run) {};
+      \node[cibox=green,right=11mm of run,yshift=6mm] (ok) {успіх:\\можна merge};
+      \node[cibox=red,right=11mm of run,yshift=-6mm] (bad) {помилка:\\журнал (log)};
+      \draw[flow] (push) -- (run);
+      \draw[flow] (build) -- (test);
+      \draw[flow] (test) -- (check);
+      \draw[flow,green!50!black] (run.east) -- (ok.west);
+      \draw[flow,red!70!black] (run.east) -- (bad.west);
+      \draw[flow,red!70!black] (bad.south) -- ++(0,-3.5mm) -| node[pos=0.25,above,font=\scriptsize]
+        {виправити і спробувати знову} (push.south);
+    \end{tikzpicture}
+  \end{center}
+  \begin{itemize}
+    \item Що робити, описує звичайний \textbf{текстовий файл} у визначеному місці репозиторію:
+      \begin{itemize}
+        \item GitHub~\cite{GitHubActions}: \texttt{.github/workflows/*.yml};
+          GitLab~\cite{GitLabCI}: \texttt{.gitlab-ci.yml}
+      \end{itemize}
+    \item Результат видно біля кожного коміту
+  \end{itemize}
   \begin{alertblock}{Правило}
     Якщо CI не пройшла, зміну не приймають. <<У мене працює>> --- не аргумент.
   \end{alertblock}
@@ -759,6 +811,29 @@ build:                            <@\cicomment{назва завдання, до
   \end{block}
 \end{frame}
 
+\begin{frame}{Як це виглядає насправді: CI у Sherpa на GitLab}
+  \begin{columns}[c]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \setlength{\fboxsep}{1pt}%
+      \fbox{\includegraphics[width=0.97\textwidth]{Figures/ci-pipeline.png}}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \textbf{Ліворуч}: одна зміна, сім завдань
+      \begin{itemize}
+        \item Різні системи: Archlinux, CentOS, Fedora
+        \item Різні компілятори (GNU, LLVM) і програми збірки (make, ninja)
+        \item Зелене --- готово, синє --- ще працює
+      \end{itemize}
+      \medskip
+      \textbf{Журнал (log)} завдання CentOS9: усі 54 тести пройшли
+
+      \smallskip
+      \includegraphics[width=\textwidth]{Figures/ci-job-log.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
 \begin{frame}[fragile]{CI на різних системах (GitHub)}
   \begin{itemize}
     \item \textbf{Інші Linux}: контейнери AlmaLinux, Fedora, Debian; інші версії
@@ -791,10 +866,10 @@ container: ${{ matrix.image }}
 \end{lstlisting}
     \end{column}
   \end{columns}
-  \begin{alertblock}{Ознака зрілості}
+  \begin{block}{Ознака зрілості}
     Найзріліші програми працюють і на Windows, наприклад ROOT~\cite{ROOT} і
     HepMC3~\cite{HepMC3}, але це вимагає \textbf{великої дисципліни}.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 \subsection{Тести й автоматичні перевірки}
@@ -847,10 +922,10 @@ ctest --test-dir demo-files --output-on-failure
   \end{tabular}
   \vfill
   \normalsize
-  \begin{alertblock}{Порада}
+  \begin{block}{Порада}
     Увімкніть усе це з \textbf{першого дня} і запускайте у CI. У старому великому
     проєкті перше ввімкнення дає тисячі попереджень.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 \begin{frame}{Перевірки, вбудовані у CMake}
@@ -874,12 +949,6 @@ ctest --test-dir demo-files --output-on-failure
       \texttt{ctest -{}-test-dir demo-files -T memcheck} \\
     \bottomrule
   \end{tabular}
-  \vfill
-  \normalsize
-  \begin{alertblock}{А як же Autotools?}
-    Ним ще користуються, але це \textbf{не сучасний підхід}. Нові
-    проєкти починайте з CMake.
-  \end{alertblock}
 \end{frame}
 
 \subsection{Доставка коду користувачам}
@@ -907,10 +976,10 @@ ctest --test-dir demo-files --output-on-failure
     \end{column}
   \end{columns}
   \vfill
-  \begin{alertblock}{Якщо пакет популярний}
+  \begin{block}{Якщо пакет популярний}
     Докладіть зусиль, щоб він потрапив у великий дистрибутив Linux або систему
     пакетів. Збірка з вихідного коду має бути для користувача \textbf{останнім варіантом}.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 %----------------------------------------------------------------------
@@ -1002,6 +1071,7 @@ cmake --build zpeak-files --target docs
     \item Головне: повторне використання коду і сумісність
     \item Типове середовище: Linux, x86\_64, GCC, але код має бути переносним
     \item Основні мови: C++ і Python; Fortran стрімко розвивається, Julia і Rust з'являються
+    \item Мова програмування --- лише інструмент, а ШІ змінює те, як ми його обираємо
     \item Система збірки за замовчуванням для C++: CMake
     \item Якісний код потребує дисципліни: git, CI, тести, перегляд коду
   \end{itemize}
@@ -1381,9 +1451,9 @@ podman system prune
       ті, хто сам ними користується, у звичайній системі, як усі користувачі
   \end{itemize}
   \vfill
-  \begin{alertblock}{Висновок}
+  \begin{block}{Висновок}
     Під час розробки контейнер має жити на сервері CI, тому і збирати його має \textbf{сама CI}.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 \begin{frame}{Особиста думка (для ФВЕ): користувач не має думати про контейнери}
@@ -1399,11 +1469,11 @@ podman system prune
       програму деінде. А от як \textbf{додаткова} можливість контейнер корисний
   \end{itemize}
   \vfill
-  \begin{alertblock}{Висновок}
+  \begin{block}{Висновок}
     Якщо програмою не можна \textbf{легко} користуватися, це погана програма, і контейнер
     цього не виправить. Має бути \textbf{простий спосіб} встановити її
     або зібрати з вихідного коду.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 \begin{frame}[label=grid]{Контейнери на кластерах і Grid: кому від них легше?}
@@ -1491,10 +1561,10 @@ podman system prune
   машині виграш буде меншим. Найбільший він там, де образ уже є, а його шари в кеші.
   \vfill
   \raggedright
-  \begin{alertblock}{Час CI = гроші}
+  \begin{block}{Час CI = гроші}
     Помножте різницю на кількість завдань і комітів. А ще всі завдання мають однакові версії
     пакетів, і CI не впаде через недоступне сховище пакетів.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 \begin{frame}{На жаль, контейнер у контейнері --- це не завжди просто}
@@ -1621,10 +1691,10 @@ jobs:
     \item На Grid контейнер дає однакову систему, і користувач його \textbf{не помічає}
   \end{itemize}
   \vfill
-  \begin{alertblock}{Головне}
+  \begin{block}{Головне}
     Контейнер \textbf{допомагає перевіряти} програму, але не замінює доброї збірки,
     тестів і простого встановлення. Спершу CMake, тести й CI, а вже потім контейнери.
-  \end{alertblock}
+  \end{block}
 \end{frame}
 
 \begin{frame}[allowframebreaks]{Література}
