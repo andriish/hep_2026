@@ -1,0 +1,1189 @@
+% Build: make
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,ukrainian]{babel}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{listings}
+
+\usetheme{Madrid}
+\usecolortheme{seahorse}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{bibliography item}[text]
+% Print each reference as one paragraph instead of one line per field.
+\setbeamertemplate{bibliography entry title}{}
+\setbeamertemplate{bibliography entry location}{}
+\setbeamertemplate{bibliography entry note}{}
+
+% Keep listings ASCII-only: listings does not handle Cyrillic with pdflatex.
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!45!black},
+  stringstyle=\color{red!65!black},
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true,
+  % Draw every listing as a light box, separated from the text.
+  frame=single,
+  backgroundcolor=\color{black!4},
+  rulecolor=\color{black!35},
+  framesep=3pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=4pt,
+  belowskip=4pt
+}
+% Cyrillic comment inside a listing: use escapeinside={<@}{@>} and <@\cicomment{...}@>.
+\newcommand{\cicomment}[1]{\textcolor{green!45!black}{\# #1}}
+\lstdefinelanguage{cmake}{
+  morekeywords={cmake_minimum_required,project,add_executable,find_package,
+    target_link_libraries,target_compile_features},
+  morecomment=[l]{\#}
+}
+
+\title[Розробка ПЗ у ФВЕ]{Вступ до сучасної розробки програмного забезпечення у фізиці високих енергій}
+\subtitle{Факультатив ФВЕ}
+\author[А. Вербицький]{Андрій Вербицький}
+\institute[MPP]{Max-Planck-Institut f\"ur Physik}
+\date{01.04.2027}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{План}
+  \tableofcontents
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{Цілі: яке ПЗ ми розглядаємо}
+
+\begin{frame}{Два типи програмного забезпечення у ФВЕ}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Загального призначення}
+        \begin{itemize}
+          \item Корисне багатьом експериментам і теоретикам
+          \item Зазвичай відкритий код і публічні версії
+          \item ROOT, Geant4, Pythia, FastJet, \dots
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Специфічне для експерименту}
+        \begin{itemize}
+          \item Тригер, реконструкція, калібрування конкретного детектора
+          \item Розробляє і використовує колаборація
+          \item Athena (ATLAS)~\cite{Athena}, CMSSW (CMS)~\cite{CMSSW}, \dots
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vfill
+  \begin{alertblock}{Сьогодні}
+    Для простоти говоримо лише про ПЗ загального призначення.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{ПЗ загального призначення: приклади}
+  \centering
+  \small
+  \begin{tabular}{ll}
+    \toprule
+    Задача & Приклади \\
+    \midrule
+    Генерація подій & Pythia~\cite{Pythia8}, Herwig~\cite{Herwig}, Sherpa~\cite{Sherpa}, MadGraph5\_aMC@NLO~\cite{MG5aMC} \\
+    Функції розподілу партонів & LHAPDF~\cite{LHAPDF} (доступ), xFitter~\cite{xFitter} (визначення з даних) \\
+    Формат запису подій & HepMC3~\cite{HepMC3} \\
+    Моделювання детектора & Geant4~\cite{Geant4}, Delphes~\cite{Delphes} \\
+    Реконструкція струменів & FastJet~\cite{FastJet} \\
+    Аналіз і зберігання даних & ROOT~\cite{ROOT}, uproot~\cite{uproot}, awkward-array~\cite{awkward} \\
+    Розподілені обчислення (Grid) & ARC~\cite{ARC} \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \normalsize
+  Жодна програма не робить усього: результат дає \textbf{ланцюжок} програм.
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{Сумісність і повторне використання коду}
+
+\begin{frame}{Ключова ідея: не писати все з нуля}
+  \begin{itemize}
+    \item Готові бібліотеки перевірені багатьма користувачами протягом років
+    \item Типовий ланцюжок:
+  \end{itemize}
+  \begin{center}
+    \footnotesize
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{ccccccc}
+      \textbf{генерація подій} & $\xrightarrow{\text{HepMC3}}$ & \textbf{детектор} &
+        $\longrightarrow$ & \textbf{реконструкція} & $\xrightarrow{\text{ROOT}}$ &
+        \textbf{аналіз} \\
+      Pythia, Herwig, Sherpa & & Geant4 & & ПЗ експерименту & & ROOT \\
+      (+ LHAPDF) & & & & (+ FastJet) & & \\
+    \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item Він працює, лише якщо всі частини \textbf{сумісні}:
+    \begin{itemize}
+      \item спільні формати даних та \textbf{API} (Application Programming Interface):
+        які функції і класи можна викликати в коді
+      \item сумісні компілятори, стандарт C++ та \textbf{ABI} (Application Binary Interface):
+        як уже скомпільовані частини взаємодіють між собою
+      \item сумісні версії залежностей і сумісні ліцензії
+    \end{itemize}
+  \end{itemize}
+  \begin{block}{Висновок}
+    Вибір мови, компілятора і системи збірки визначає не лише смак автора, а й
+    те, з чим код має працювати разом.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Типові обмеження екосистеми}
+  \centering
+  \small
+  \begin{tabular}{lL{0.42\textwidth}L{0.28\textwidth}}
+    \toprule
+    & Основне & Також трапляється \\
+    \midrule
+    ОС & Linux, зокрема сімейство RHEL~9 (AlmaLinux) & macOS на ноутбуках; Windows рідко \\
+    Архітектура & x86\_64 & aarch64 (ARM), GPU \\
+    Компілятори & GCC (g++, gfortran) & Clang, Apple Clang, Intel, NVIDIA \\
+    Стандарт C++ & C++17, C++20 & старіший код: C++11/14 \\
+    Python & Python 3 & Python 2 лише у старому коді \\
+    Встановлення & CVMFS~\cite{CVMFS}, LCG~\cite{LCG}, системні пакети & conda-forge~\cite{condaforge}, Spack~\cite{Spack}, контейнери \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \normalsize
+  \begin{itemize}
+    \item На кластері ви зазвичай \textbf{не маєте прав адміністратора}
+    \item Код живе десятиліттями і переживає кілька поколінь ОС і компіляторів
+    \item Стандарт C++ має бути той самий, що й у ROOT: \texttt{root-config -{}-cflags}
+  \end{itemize}
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{Мови програмування}
+
+\begin{frame}{Мови програмування у ФВЕ}
+  \centering
+  \small
+  \begin{tabular}{lL{0.38\textwidth}L{0.34\textwidth}}
+    \toprule
+    Мова & Де використовується & Приклади \\
+    \midrule
+    C++ & основна мова великих пакетів & ROOT, Geant4, Pythia~8, FastJet \\
+    Python & аналіз, керування програмами, машинне навчання & uproot, awkward-array, PyROOT \\
+    Fortran & обчислення матричних елементів, генератори & POWHEG~BOX~\cite{POWHEGBOX}, MCFM~\cite{MCFM}, Pythia~6~\cite{Pythia6} \\
+    C & системні бібліотеки, інтерфейси між мовами & GSL~\cite{GSL}, zlib~\cite{zlib} \\
+    CUDA, SYCL, \dots & обчислення на GPU & MadGraph5\_aMC@NLO (CUDACPP)~\cite{CUDACPP} \\
+    Julia, Rust & нові проєкти, поки що нішеві & UnROOT.jl~\cite{UnROOT}, PineAPPL~\cite{PineAPPL} \\
+    Bash & скрипти збірки і запуску & майже всюди \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \normalsize
+  Для початку достатньо \textbf{C++ і Python}.
+
+  \textbf{Fortran стрімко розвивається}: стандарт Fortran 2023~\cite{Fortran},
+  нові компілятори LLVM Flang~\cite{Flang} і LFortran~\cite{LFortran}, менеджер пакетів fpm~\cite{fpm}.
+\end{frame}
+
+\begin{frame}{Що нового: Python, Julia, Rust}
+  \centering
+  \small
+  \begin{tabular}{lL{0.37\textwidth}L{0.37\textwidth}}
+    \toprule
+    Мова & Чим приваблює & Приклади у ФВЕ \\
+    \midrule
+    Python & простий синтаксис, величезна екосистема, машинне навчання &
+      uproot, awkward-array, hist~\cite{hist}, pyhf~\cite{pyhf} (проєкт Scikit-HEP~\cite{ScikitHEP}) \\
+    \addlinespace
+    Julia & синтаксис високого рівня і швидкість компільованого коду &
+      JuliaHEP~\cite{JuliaHEP}: UnROOT.jl, JetReconstruction.jl~\cite{JetReco}, Geant4.jl~\cite{Geant4jl} \\
+    \addlinespace
+    Rust & безпечна робота з пам'яттю без втрати швидкості &
+      PineAPPL (сітки для обчислення перерізів) \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \normalsize
+  \begin{itemize}
+    \item Python сам по собі не новий, але аналіз \textbf{повністю} на Python
+      поширився порівняно недавно
+    \item Julia і Rust мають вбудовані менеджери пакетів: Pkg і Cargo
+    \item Сумісність і тут вирішальна: Geant4.jl використовує Geant4 на C++,
+      а PineAPPL має інтерфейси для C, C++, Fortran і Python
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Чи переживе аналіз лише на Python епоху ШІ?}
+  \begin{itemize}
+    \item Головна перевага Python: на ньому \textbf{легко писати} людині
+    \item Але тепер програму можна описати звичайною мовою,
+      українською чи англійською, а код напише ШІ
+    \item Тоді простота синтаксису вже не така важлива, а швидкість виконання
+      важлива, як і раніше
+    \item Python --- одна з \textbf{найповільніших} мов, які використовують у ФВЕ
+  \end{itemize}
+  \vfill
+  \begin{alertblock}{Висновок}
+    Якщо код пише ШІ, логічно просити його писати одразу \textbf{найшвидшою} мовою:
+    C++, Fortran, Rust, Julia. Аналізи лише на Python можуть зникнути так само
+    швидко, як і з'явилися.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Як мови працюють разом}
+  \begin{itemize}
+    \item \textbf{C++ $\leftrightarrow$ Python}: швидкий код на C++, зручний інтерфейс на Python
+    \begin{itemize}
+      \item cppyy~\cite{cppyy} (PyROOT), pybind11~\cite{pybind11}, Cython~\cite{Cython}, SWIG~\cite{SWIG}
+    \end{itemize}
+    \item \textbf{C++ $\leftrightarrow$ Fortran}: через інтерфейс мови C
+    \begin{itemize}
+      \item \texttt{extern "C"} у C++, \texttt{bind(C)} у Fortran
+    \end{itemize}
+    \item \textbf{Через файли}: програми взагалі не знають одна про одну
+    \begin{itemize}
+      \item LHE, HepMC, ROOT-файли
+    \end{itemize}
+  \end{itemize}
+  \vfill
+  \begin{block}{Наслідок}
+    Старий перевірений код не обов'язково переписувати: його можна викликати.
+  \end{block}
+  \begin{exampleblock}{Приклад: Minuit, понад 50 років}
+    Minuit (CERN) написано на Fortran; F.~James і M.~Roos описали його у 1975
+    році~\cite{Minuit}. У 2026 році xFitter досі містить цей код і викликає його
+    з C++ через \texttt{extern "C"}~\cite{xFitterCode}.
+  \end{exampleblock}
+\end{frame}
+
+% Frames containing listings need the [fragile] option.
+\begin{frame}[fragile]{Приклад: функція на Fortran у програмі на C++}
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \texttt{mass.f90}
+\begin{lstlisting}[language={[90]Fortran}]
+function mass2(p) bind(C)
+  use iso_c_binding
+  real(c_double), intent(in) :: p(4)
+  real(c_double) :: mass2
+  ! p = (E, px, py, pz)
+  mass2 = p(1)**2 - sum(p(2:4)**2)
+end function
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \texttt{main.cpp}
+\begin{lstlisting}[language=C++]
+#include <iostream>
+
+extern "C" double mass2(const double* p);
+
+int main() {
+  const double p[4] = {5, 0, 0, 3};
+  std::cout << mass2(p) << "\n"; // 16
+}
+\end{lstlisting}
+    \end{column}
+  \end{columns}
+  \vfill
+\begin{lstlisting}[language=bash]
+gfortran -c mass.f90
+g++ main.cpp mass.o -lgfortran -o demo
+./demo
+\end{lstlisting}
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{Системи збірки}
+
+\begin{frame}{Навіщо потрібна система збірки}
+  \begin{itemize}
+    \item Сотні файлів, кілька мов, десятки залежностей: вручну не зібрати
+    \item Система збірки:
+    \begin{itemize}
+      \item знаходить компілятори і бібліотеки, додає \textbf{правильні опції}
+      \item перекомпільовує лише те, що змінилося
+      \item запускає тести і встановлює результат
+      \item дозволяє іншим пакетам знайти і використати ваш
+    \end{itemize}
+  \end{itemize}
+  \begin{alertblock}{Система збірки --- найважливіше для довголіття проєкту}
+    Код, який не можна зібрати, мертвий. CERNLIB, основу ПЗ більшості
+    експериментів до LHC, відродили: виправили код і додали
+    збірку на CMake до старої на imake~\cite{CERNLIB}.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Які системи збірки використовують у ФВЕ}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lL{0.31\textwidth}lr@{}}
+    \toprule
+    Система & Статус & Приклади & Частка* \\
+    \midrule
+    CMake~\cite{CMake} & фактичний стандарт для C++ & ROOT, Geant4, HepMC3 & $\sim$50\% \\
+    Autotools~\cite{Automake} & старіші пакети & LHAPDF, Herwig & $\sim$25\% \\
+    pip~\cite{pip} + \texttt{pyproject.toml} & стандарт для Python & uproot, awkward-array & $\sim$10\% \\
+    Make~\cite{Make} & малі проєкти, власні скрипти & Pythia~8 & $\sim$10\% \\
+    Meson~\cite{Meson} & сучасна, швидка; популярна поза ФВЕ & --- & 0 \\
+    Bazel~\cite{Bazel} & від Google, для величезних проєктів & --- & 0 \\
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  \scriptsize
+  * Оцінка: близько 100 програм з позначкою \texttt{hep} у Spack~\cite{SpackPackages}, грудень 2026
+  \vfill
+  \normalsize
+  \begin{block}{Висновок}
+    Meson і Bazel --- добрі системи, але у ФВЕ їх майже не використовують. Сумісність
+    важливіша, тому для нового проєкту на C++ беріть CMake.
+  \end{block}
+  \textbf{Де навчитися}: курс H.~Schreiner <<More Modern CMake>>~\cite{SchreinerCourse}
+  і онлайн-книга~\cite{SchreinerBook}.
+\end{frame}
+
+\begin{frame}{Канонічна збірка замість ручних опцій}
+  Навіть \texttt{-lgfortran} з прикладу --- не дрібниця:
+  \begin{itemize}
+    \item без неї приклад може зібратися, але додайте \texttt{print} у Fortran --- і вже ні
+    \item вона має стояти \textbf{після} файлів, які її потребують
+    \item для іншого компілятора (Flang) потрібна зовсім інша бібліотека
+  \end{itemize}
+  \medskip
+  \centering
+  \footnotesize
+  \begin{tabular}{ll}
+    \toprule
+    Вручну & Канонічно у CMake \\
+    \midrule
+    \texttt{-lgfortran} & \texttt{project(demo LANGUAGES CXX Fortran)} \\
+    \texttt{-std=c++17} & \texttt{target\_compile\_features(demo PRIVATE cxx\_std\_17)} \\
+    \texttt{-I/... -L/... -lPhysics} & \texttt{find\_package(ROOT ...)}, \texttt{target\_link\_libraries(...)} \\
+    \texttt{-fPIC -shared} & \texttt{add\_library(mylib SHARED ...)} \\
+    \texttt{-O2 -g} & \texttt{-DCMAKE\_BUILD\_TYPE=RelWithDebInfo} \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \normalsize
+  \begin{alertblock}{Принцип}
+    Описуйте, \textbf{що} потрібно зібрати, а не \textbf{якими опціями}: опції для
+    кожної системи підбере CMake.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}[fragile]{Той самий приклад із CMake}
+  \texttt{CMakeLists.txt}
+\begin{lstlisting}[language=cmake]
+cmake_minimum_required(VERSION 3.20)
+project(demo LANGUAGES CXX Fortran)
+
+add_executable(demo main.cpp mass.f90)
+target_compile_features(demo PRIVATE cxx_std_17)
+
+# To use an external library, e.g. ROOT:
+# find_package(ROOT REQUIRED COMPONENTS Physics)
+# target_link_libraries(demo PRIVATE ROOT::Physics)
+\end{lstlisting}
+  \vfill
+  Збірка і запуск (\texttt{demo-files} --- довільна назва каталогу для результатів збірки):
+
+  \smallskip
+  \footnotesize
+  \begin{tabular}{@{}lL{0.66\textwidth}@{}}
+    \texttt{cmake -S .\ -B demo-files} &
+      налаштування: \texttt{-S} --- де лежить \texttt{CMakeLists.txt} (тут),
+      \texttt{-B} --- куди писати файли збірки \\
+    \addlinespace
+    \texttt{cmake -{}-build demo-files} &
+      компіляція і компонування програми у цьому каталозі \\
+    \addlinespace
+    \texttt{./demo-files/demo} &
+      запуск готової програми; має вивести 16 \\
+  \end{tabular}
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{Хто і навіщо пише код}
+
+\begin{frame}{Хто пише код, для чого і хто платить}
+  \centering
+  \scriptsize
+  \begin{tabular}{@{}L{0.14\textwidth}L{0.29\textwidth}L{0.29\textwidth}L{0.19\textwidth}@{}}
+    \toprule
+    Що & Хто пише & Для чого & Хто платить \\
+    \midrule
+    ROOT & постійна команда у CERN, Fermilab та інші & зберігання й аналіз даних &
+      лабораторії \\
+    \addlinespace[2pt]
+    Geant4 & міжнародна колаборація: фізики й програмісти &
+      моделювання детекторів; медицина, космос & лабораторії, інститути \\
+    \addlinespace[2pt]
+    ARC (Grid) & колаборація NorduGrid: університети й обчислювальні центри &
+      запуск задач на розподілених кластерах (LHC та інші) & країни Північної Європи, гранти ЄС \\
+    \addlinespace[2pt]
+    Генератори подій & невеликі групи теоретиків, аспіранти, постдоки &
+      передбачення теорії, власні дослідження & університети, гранти \\
+    \addlinespace[2pt]
+    FastJet та інші утиліти & від однієї до кількох людей &
+      спільна потреба багатьох програм & часто ніхто окремо \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \small
+  \begin{itemize}
+    \item \textbf{Центр ваги --- Європа} (CERN, DESY, університети), але великий внесок
+      США (Fermilab, університети) і Японії (KEK)
+    \item Зрештою майже за все платять \textbf{платники податків}, тому код має бути відкритим
+    \item Гранти і контракти закінчуються, а код треба підтримувати далі
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Гроші не гарантують якості}
+  Якість часто залежить не від фінансування, а від \textbf{мети авторів}.
+  \medskip
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{FastJet}
+        \begin{itemize}
+          \item Невелика група теоретиків: M.~Cacciari, G.~Salam, G.~Soyez
+          \item Чітка мета: зробити пошук струменів \textbf{швидким},
+            $N\ln N$ замість $N^3$
+          \item Якісний код, докладна документація; став стандартом на LHC
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Початок ROOT}
+        \begin{itemize}
+          \item 1995: R.~Brun і F.~Rademakers, експеримент NA49
+          \item Приватна ініціатива; CERN тоді робив ставку на інші проєкти (LHC++)
+          \item Мета: інструмент, яким зручно аналізувати реальні дані
+          \item Згодом став стандартом на LHC
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+  \vfill
+  \begin{alertblock}{Висновок}
+    Добрий код пишуть ті, хто сам ним користується і хоче, щоб він працював.
+  \end{alertblock}
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{Що потрібно для якісного ПЗ}
+
+\begin{frame}{Чому страждає якість}
+  \begin{itemize}
+    \item Багато коду пишуть фізики без освіти в галузі комп'ютерних наук,
+      часто навіть без жодного курсу програмування
+    \item Навіть у найкращих університетах рівень програмування студентів
+      бакалаврату й магістратури \textbf{дуже нерівномірний}
+    \item Типові наслідки:
+    \begin{itemize}
+      \item немає тестів і документації; код копіюють, а не виносять у бібліотеку
+      \item код працює лише в автора, а коли автор іде, його ніхто не розуміє
+    \end{itemize}
+  \end{itemize}
+  \begin{itemize}
+    \item \textbf{Дисципліна важливіша за пристрасть}: фізики-ядерники, мабуть,
+      добре це знають
+  \end{itemize}
+  \begin{alertblock}{Потрібно багато дисципліни}
+    \begin{itemize}
+      \item Контроль версій (git) з першого дня, малі зрозумілі коміти
+      \item Тести й автоматична збірка (CI) для кожної зміни
+      \item Попередження компілятора виправляти, а не ігнорувати
+      \item Перегляд коду колегами, єдиний стиль, документація
+    \end{itemize}
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}[fragile]{Системи контролю версій}
+  \begin{itemize}
+    \item Зберігають історію: хто, коли, що і навіщо змінив
+    \item Дозволяють працювати разом і повертатися до попередніх версій
+    \item Їх багато: CVS~\cite{CVS}, Subversion (SVN)~\cite{SVN}, Mercurial~\cite{Mercurial}, Git~\cite{Git}, \dots
+    \item Але \textbf{git домінує}, у ФВЕ також; CVS і SVN трапляються у старих проєктах
+  \end{itemize}
+  \begin{alertblock}{Для простоти}
+    Використовуйте git.
+  \end{alertblock}
+  Щоденний цикл роботи:
+\begin{lstlisting}[language=bash]
+git clone https://github.com/zenaiev/hep_2026.git
+git switch -c my-feature        # new branch
+git add file.cpp
+git commit -m "Fix the mass calculation"
+git push -u origin my-feature   # then open a pull/merge request
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Де живе код: GitHub і GitLab}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{GitHub}
+        \begin{itemize}
+          \item Один сайт: \texttt{github.com}
+          \item Найбільша спільнота
+          \item ROOT, Delphes, матеріали цього курсу
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{GitLab}
+        \begin{itemize}
+          \item Можна встановити на власному сервері, тому сайтів багато
+          \item \texttt{gitlab.com}, \texttt{gitlab.cern.ch}, \texttt{gitlab.desy.de}, \dots
+          \item Geant4, HepMC3, Pythia~8, LHAPDF
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \medskip
+  \begin{exampleblock}{GitLab родом з Харкова}
+    Почали у 2011 році харків'янин Дмитро Запорожець і його колега Валерій Сізов.
+  \end{exampleblock}
+  \begin{itemize}
+    \item Це \textbf{щоденне робоче місце}: код, задачі (issues), перегляд змін, CI, випуски
+    \item Код має бути доступним: публічний репозиторій, ліцензія, README, версії
+    \item Обліковий запис, щоб просто зберігати код, зараз \textbf{безкоштовний}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Однакові інструменти, різні команди}
+  Сайти і програми ті самі, але кожна команда працює трохи по-своєму: гілки чи форки,
+  скільки людей перевіряє зміни, хто має право їх приймати.
+  \medskip
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Етикет}
+        \begin{itemize}
+          \item Один коміт --- одна зміна
+          \item Зрозумілі описи, невеликі зміни
+          \item Велике спершу обговорити в issue
+          \item Дотримуватися стилю проєкту
+          \item Обговорювати код, а не людину
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Соціальна динаміка}
+        \begin{itemize}
+          \item Рішення ухвалюють люди, а не сайт
+          \item Довіру здобувають поступово
+          \item Добра зміна може чекати місяцями
+          \item Стосунки часто важать не менше, ніж якість коду
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vfill
+  \begin{alertblock}{Порада}
+    Спершу подивіться, як команда працює, і поговоріть з людьми, а потім надсилайте код.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Безперервна інтеграція (CI): що це і як працює}
+  \textbf{CI} (Continuous Integration): кожну зміну коду автоматично збирають і
+  перевіряють на сервері, а не лише на комп'ютері автора.
+  \begin{block}{Як це працює}
+    \begin{enumerate}
+      \item Ви робите \texttt{git push} або відкриваєте pull/merge request
+      \item Сайт читає налаштування CI --- це звичайний \textbf{текстовий файл} у
+        визначеному місці репозиторію:\\
+        GitHub~\cite{GitHubActions}: \texttt{.github/workflows/*.yml},
+        GitLab~\cite{GitLabCI}: \texttt{.gitlab-ci.yml}
+      \item Окрема машина (runner) бере \textbf{чисте} середовище, часто контейнер
+      \item Вона виконує ваші команди: збірка, тести, перевірки
+      \item Результат видно біля коміту: успіх або помилка з журналом
+    \end{enumerate}
+  \end{block}
+  \begin{alertblock}{Правило}
+    Якщо CI не пройшла, зміну не приймають. <<У мене працює>> --- не аргумент.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Що може робити CI: не лише компіляція}
+  \centering
+  \small
+  \begin{tabular}{lL{0.62\textwidth}}
+    \toprule
+    Завдання & Навіщо \\
+    \midrule
+    Збірка & різні ОС, архітектури, компілятори, стандарти C++ \\
+    Тести & чи не зламала зміна те, що працювало \\
+    Лінтинг & пошук підозрілого коду без запуску: clang-tidy~\cite{ClangTidy} \\
+    Форматування & єдиний стиль без суперечок: clang-format~\cite{ClangFormat} \\
+    Регулярні збірки & щоночі, навіть без змін у коді: чи не зламали нас нові версії
+      залежностей \\
+    Перевірка пам'яті & Valgrind, санітайзери \\
+    Покриття тестами & який код жоден тест не виконує \\
+    Документація & створення і публікація: Doxygen~\cite{Doxygen} \\
+    Випуски & готові пакети і контейнери для користувачів \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \normalsize
+  \begin{alertblock}{CI не безкоштовна}
+    Вона споживає ресурси, і хтось так чи інакше платить: за хвилини на сайті або за
+    власні сервери, електрику й час адміністраторів.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}[fragile]{Приклад CI для GitHub: \texttt{.github/workflows/ci.yml}}
+\begin{lstlisting}[escapeinside={<@}{@>}]
+on:                                   <@\cicomment{коли запускати}@>
+  push:                               <@\cicomment{після кожного git push}@>
+  pull_request:                       <@\cicomment{для кожного pull request}@>
+  schedule:                           <@\cicomment{і регулярно, навіть без змін у коді:}@>
+    - cron: "0 3 * * *"               <@\cicomment{щоночі о 03:00 UTC}@>
+jobs:                                 <@\cicomment{що виконувати}@>
+  build:                              <@\cicomment{назва завдання, довільна}@>
+    runs-on: ubuntu-latest            <@\cicomment{чиста віртуальна машина з Ubuntu}@>
+    strategy:
+      matrix:                         <@\cicomment{повторити все для кожного значення:}@>
+        cxx: [g++, clang++]           <@\cicomment{два різні компілятори}@>
+    steps:                            <@\cicomment{кроки виконуються по черзі}@>
+      - uses: actions/checkout@v7     <@\cicomment{завантажити код з репозиторію}@>
+      <@\cicomment{налаштувати збірку для вибраного компілятора:}@>
+      - run: cmake -S . -B demo-files -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+      - run: cmake --build demo-files  <@\cicomment{скомпілювати}@>
+      - run: ctest --test-dir demo-files --output-on-failure  <@\cicomment{запустити тести}@>
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Те саме для GitLab: \texttt{.gitlab-ci.yml}}
+\begin{lstlisting}[escapeinside={<@}{@>}]
+build:                            <@\cicomment{назва завдання, довільна}@>
+  image: fedora:latest            <@\cicomment{контейнер, у якому все виконується}@>
+  parallel:
+    matrix:                       <@\cicomment{повторити все для кожного значення:}@>
+      - CXX: [g++, clang++]       <@\cicomment{CMake сам читає змінну CXX}@>
+  before_script:                  <@\cicomment{підготовка: встановити програми}@>
+    - dnf install -y cmake make gcc-c++ gcc-gfortran clang
+  script:                         <@\cicomment{основні команди, по черзі}@>
+    - cmake -S . -B demo-files    <@\cicomment{налаштувати збірку}@>
+    - cmake --build demo-files    <@\cicomment{скомпілювати}@>
+    - ctest --test-dir demo-files --output-on-failure  <@\cicomment{запустити тести}@>
+\end{lstlisting}
+  \begin{block}{Ідея та сама, але GitHub і GitLab трохи різні}
+    \small
+    \begin{itemize}
+      \setlength{\itemsep}{0pt}
+      \item Інша структура файлу: просто скопіювати його не вийде
+      \item GitLab сам завантажує код; розклад нічних збірок задають на сайті
+      \item Команди \texttt{cmake} і \texttt{ctest} \textbf{однакові}: тримайте логіку в CMake
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+\begin{frame}[fragile]{CI на різних системах (GitHub)}
+  \begin{itemize}
+    \item \textbf{Інші Linux}: контейнери AlmaLinux, Fedora, Debian; інші версії
+      компіляторів і бібліотек
+    \item \textbf{macOS}: Apple Clang, інша стандартна бібліотека C++, процесори ARM
+    \item \textbf{Windows}: компілятор MSVC, інші шляхи до файлів, інші правила для бібліотек
+  \end{itemize}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      Різні ОС:
+\begin{lstlisting}
+strategy:
+  matrix:
+    os: [ubuntu-latest,
+         macos-latest,
+         windows-latest]
+runs-on: ${{ matrix.os }}
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      Різні Linux (компілятори треба встановити):
+\begin{lstlisting}
+strategy:
+  matrix:
+    image: ["almalinux:9",
+            "fedora:latest",
+            "debian:stable"]
+runs-on: ubuntu-latest
+container: ${{ matrix.image }}
+\end{lstlisting}
+    \end{column}
+  \end{columns}
+  \begin{alertblock}{Ознака зрілості}
+    Найзріліші програми працюють і на Windows, наприклад ROOT~\cite{ROOT} і
+    HepMC3~\cite{HepMC3}, але це вимагає \textbf{великої дисципліни}.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}[fragile]{Тести}
+  \begin{itemize}
+    \item Тести --- це добре: без них ніхто не знає, чи код правильний, і всі
+      бояться його змінювати
+    \item Знайшли помилку? Спочатку напишіть тест, який її показує, потім виправляйте
+    \item У ФВЕ є зручні перевірки: відомі розв'язки, закони збереження, порівняння з
+      попередньою версією
+    \item Використовуйте \textbf{CMake}: до нього входить CTest~\cite{CTest}
+  \end{itemize}
+  Додати до \texttt{CMakeLists.txt}:
+\begin{lstlisting}[language=cmake,morekeywords={enable_testing,add_test,set_tests_properties}]
+enable_testing()
+add_test(NAME mass COMMAND demo)
+set_tests_properties(mass PROPERTIES PASS_REGULAR_EXPRESSION "^16")
+\end{lstlisting}
+  Зібрати і запустити всі тести:
+\begin{lstlisting}
+cmake -S . -B demo-files
+cmake --build demo-files
+ctest --test-dir demo-files --output-on-failure
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Хай помилки шукають програми}
+  \footnotesize
+  \begin{tabular}{@{}L{0.50\textwidth}L{0.44\textwidth}@{}}
+    \toprule
+    Команда & Що робить \\
+    \midrule
+    \texttt{g++ -Wall -Wextra -Wpedantic -Werror} &
+      \textbf{суворі опції}: більше попереджень, і кожне з них --- помилка \\
+    \addlinespace
+    \texttt{cmake -S .\ -B demo-clang -DCMAKE\_CXX\_COMPILER=clang++} &
+      \textbf{інший компілятор}: GCC і Clang знаходять різні проблеми \\
+    \addlinespace
+    \texttt{clang-tidy -{}-checks=\textquotesingle bugprone-*\textquotesingle{} main.cpp -{}- -std=c++17} &
+      \textbf{статичний аналіз}: підозрілий код без запуску програми \\
+    \addlinespace
+    \texttt{valgrind ./demo-files/demo} &
+      \textbf{Valgrind}~\cite{Valgrind}: витоки пам'яті, неініціалізовані змінні, вихід за межі
+      виділеної пам'яті \\
+    \addlinespace
+    \texttt{g++ -g -fsanitize=address,undefined} &
+      \textbf{санітайзери}~\cite{Sanitizers}: схожі перевірки, але значно швидші за Valgrind \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \normalsize
+  \begin{alertblock}{Порада}
+    Увімкніть усе це з \textbf{першого дня} і запускайте у CI. У старому великому
+    проєкті перше ввімкнення дає тисячі попереджень.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Перевірки, вбудовані у CMake}
+  Більшість цих інструментів вмикають через CMake, не змінюючи код:
+
+  \medskip
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lL{0.64\textwidth}@{}}
+    \toprule
+    Інструмент & Опція для \texttt{cmake -S .\ -B demo-files ...} \\
+    \midrule
+    Суворі опції & \texttt{-DCMAKE\_CXX\_FLAGS=\textquotedbl{}-Wall -Wextra\textquotedbl{}}
+      \texttt{-DCMAKE\_COMPILE\_WARNING\_AS\_ERROR=ON} \\
+    \addlinespace
+    clang-tidy & \texttt{-DCMAKE\_CXX\_CLANG\_TIDY=\textquotedbl{}clang-tidy;-{}-checks=bugprone-*\textquotedbl{}} \\
+    \addlinespace
+    Санітайзери & \texttt{-DCMAKE\_CXX\_FLAGS=\textquotedbl{}-fsanitize=address,undefined\textquotedbl{}} \\
+    \addlinespace
+    Valgrind & \texttt{include(CTest)} у \texttt{CMakeLists.txt}, потім
+      \texttt{ctest -{}-test-dir demo-files -T memcheck} \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \normalsize
+  \begin{alertblock}{А як же Autotools?}
+    Деякі динозаври досі ним користуються, але це \textbf{не сучасний підхід}. Нові
+    проєкти починайте з CMake.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Як код потрапляє до користувача}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Обов'язковий мінімум}
+        \begin{itemize}
+          \item \textbf{Чіткі версії}: 1.2.3, теги у git, список змін
+          \item \textbf{Документація}: опис, приклади, довідник
+          \item \textbf{Встановлення}: \texttt{cmake -{}-install} і зрозуміла інструкція
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Найкращий варіант}
+        \begin{itemize}
+          \item Готові пакети у великих сховищах: Fedora/EPEL, conda-forge, \dots
+          \item Так встановлюють ROOT і HepMC3:
+        \end{itemize}
+        \centering
+        \texttt{dnf install root HepMC3}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+  \vfill
+  \begin{alertblock}{Якщо пакет дуже поширений}
+    Докладіть зусиль, щоб він потрапив у великий дистрибутив Linux або систему
+    пакетів. Збірка з вихідного коду має бути для користувача \textbf{останнім варіантом}.
+  \end{alertblock}
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{Приклад: усе разом}
+
+\begin{frame}[fragile]{Приклад: проєкт zpeak}
+  Маленька програма, у якій є все, про що ми говорили: розпади $Z\to\mu\mu$, маса у
+  Fortran, гістограма і фіт у ROOT. Код: \texttt{01042027/example}
+  \begin{columns}[T]
+    \begin{column}{0.53\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,escapeinside={<@}{@>}]
+CMakeLists.txt        <@\cicomment{збірка}@>
+src/kinematics.f90    <@\cicomment{маса, Fortran}@>
+src/Generator.cpp     <@\cicomment{генератор, C++ і ROOT}@>
+src/PeakFit.cpp       <@\cicomment{гістограма і фіт}@>
+app/main.cpp          <@\cicomment{програма}@>
+tests/                <@\cicomment{тести}@>
+.clang-format         <@\cicomment{стиль коду}@>
+.clang-tidy           <@\cicomment{статичний аналіз}@>
+.github/workflows/    <@\cicomment{CI для GitHub}@>
+.gitlab-ci.yml        <@\cicomment{CI для GitLab}@>
+ci/                   <@\cicomment{скрипти для обох CI}@>
+README.md, CHANGELOG.md
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{zpeak-mass.pdf}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% The code below is read from the project files: check the line numbers after editing them.
+\begin{frame}[fragile]{zpeak: Fortran рахує, C++ і ROOT роблять решту}
+  \texttt{src/kinematics.f90}
+  \lstinputlisting[language={[90]Fortran},basicstyle=\ttfamily\scriptsize,linerange={11-19}]{example/src/kinematics.f90}
+  \texttt{src/PeakFit.cpp}
+  \lstinputlisting[language=C++,basicstyle=\ttfamily\scriptsize,linerange={13-18}]{example/src/PeakFit.cpp}
+  Тести порівнюють Fortran з відомими розв'язками і з \texttt{TLorentzVector}.
+\end{frame}
+
+\begin{frame}[fragile]{zpeak: збірка і CI}
+\begin{lstlisting}[escapeinside={<@}{@>}]
+cmake -S . -B zpeak-files        <@\cicomment{налаштувати}@>
+cmake --build zpeak-files        <@\cicomment{зібрати}@>
+ctest --test-dir zpeak-files     <@\cicomment{протестувати}@>
+./zpeak-files/zpeak              <@\cicomment{запустити}@>
+\end{lstlisting}
+  \begin{itemize}
+    \item GitHub і GitLab виконують \textbf{ті самі} скрипти на Fedora й AlmaLinux
+    \item Це \texttt{ci/build.sh} і \texttt{ci/quality.sh}: звичайні команди, їх видно на наступному слайді
+    \item CI працює лише з \textbf{кореня} репозиторію: скопіюйте приклад у власний
+  \end{itemize}
+  \begin{block}{Спробуйте}
+    Змініть знак у \texttt{kinematics.f90} і подивіться, які тести це помітять.
+  \end{block}
+\end{frame}
+
+\begin{frame}[fragile]{zpeak: команди перевірок}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,escapeinside={<@}{@>}]
+<@\cicomment{Суворі попередження, кожне є помилкою: ci/build.sh strict}@>
+cmake -S . -B zpeak-files-strict \
+  -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Wshadow" \
+  -DCMAKE_Fortran_FLAGS="-Wall -Wextra" \
+  -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+<@\cicomment{Санітайзери: ci/build.sh sanitize}@>
+cmake -S . -B zpeak-files-sanitize -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all"
+<@\cicomment{Статичний аналіз: ci/build.sh tidy}@>
+cmake -S . -B zpeak-files-tidy -DCMAKE_CXX_COMPILER=clang++ \
+  -DCMAKE_CXX_CLANG_TIDY="clang-tidy;--warnings-as-errors=*"
+\end{lstlisting}
+  Після кожної, як завжди: \texttt{cmake -{}-build ...} і \texttt{ctest -{}-test-dir ...}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,escapeinside={<@}{@>}]
+<@\cicomment{Формат, пам'ять, документація: ci/quality.sh}@>
+clang-format --dry-run --Werror app/*.cpp src/*.cpp include/zpeak/*.h
+valgrind --error-exitcode=1 --leak-check=full zpeak-files/tests/test_kinematics
+cmake --build zpeak-files --target docs
+\end{lstlisting}
+\end{frame}
+
+%----------------------------------------------------------------------
+\section{Підсумок}
+
+\begin{frame}{Підсумок}
+  \begin{itemize}
+    \item Розглядаємо ПЗ загального призначення, а не код окремих експериментів
+    \item Головне: повторне використання коду і сумісність
+    \item Типове середовище: Linux, x86\_64, GCC, але код має бути переносним
+    \item Основні мови: C++ і Python; Fortran стрімко розвивається, Julia і Rust з'являються
+    \item Система збірки за замовчуванням для C++: CMake
+    \item Якісний код потребує дисципліни: git, CI, тести, перегляд коду
+  \end{itemize}
+  \vfill
+  \begin{block}{Спробуйте самі}
+    \begin{enumerate}
+      \item Зберіть приклад з Fortran і C++ вручну, а потім за допомогою CMake
+      \item Дізнайтеся, з яким стандартом C++ зібрано ваш ROOT
+      \item Підключіть ROOT і порахуйте ту саму величину через \texttt{TLorentzVector}
+    \end{enumerate}
+  \end{block}
+  Матеріали курсу: \url{https://github.com/zenaiev/hep_2026}
+\end{frame}
+
+\appendix
+
+%----------------------------------------------------------------------
+% Bonus slides
+\begin{frame}{Бонусні слайди: де насправді працює CI?}
+  \begin{itemize}
+    \item CI виконує ваші команди на чужому комп'ютері (runner), який обслуговує багато
+      різних проєктів
+    \item Одному потрібна Fedora і новий GCC, іншому AlmaLinux~9 і старий ROOT
+    \item Після вашого завдання не має лишитися жодних слідів
+  \end{itemize}
+  \begin{block}{Рішення: контейнери}
+    Кожне завдання отримує власне \textbf{чисте} середовище, яке потім викидають:
+    \begin{itemize}
+      \item GitLab: рядок \texttt{image: fedora:latest}
+      \item GitHub: чиста віртуальна машина, а в ній за бажанням
+        \texttt{container: fedora:latest}
+    \end{itemize}
+  \end{block}
+  Тому CI бачить лише те, що є в репозиторії та в образі, і знаходить усе, про що ви забули.
+\end{frame}
+
+\begin{frame}{Що таке контейнер і навіщо його придумали}
+  \textbf{Контейнер} --- це звичайні процеси, ізольовані від решти системи, з власною
+  файловою системою: своя <<Fedora>> чи <<Debian>> усередині вашого Linux.
+  \begin{itemize}
+    \item \textbf{Образ} (image) --- незмінний шаблон; \textbf{контейнер} --- запущений образ
+    \item Для програм усередині він виглядає як \textbf{звичайна система}: свої файли, бібліотеки,
+      користувачі, процеси, мережа; змінювати програму не треба
+    \item Ядро Linux спільне з комп'ютером, тому контейнер стартує за секунди
+    \item Віртуальна машина має власне ядро: важча і повільніша
+  \end{itemize}
+  \begin{block}{Навіщо}
+    \begin{itemize}
+      \item {}<<У мене працює>>: усі отримують однакове середовище
+      \item Різні системи і версії бібліотек поруч на одному сервері, без конфліктів
+      \item Легко почати з чистого аркуша і легко викинути
+    \end{itemize}
+  \end{block}
+  Програми: Docker, Podman~\cite{Podman}; на кластерах ФВЕ --- Apptainer.
+\end{frame}
+
+\begin{frame}[fragile]{Dockerfile: рецепт образу}
+  Звичайний текстовий файл~\cite{Dockerfile}. Ось \texttt{ci/Dockerfile} з нашого прикладу:
+\begin{lstlisting}[escapeinside={<@}{@>}]
+FROM fedora:45                       <@\cicomment{з чого почати}@>
+RUN dnf install -y --setopt=install_weak_deps=False \
+      git cmake make gcc-c++ gcc-gfortran clang clang-tools-extra \
+      valgrind doxygen libasan libubsan libomp-devel \
+      root root-physics root-genvector root-graf-gpad \
+    && dnf clean all                 <@\cicomment{прибрати кеш: менший образ}@>
+\end{lstlisting}
+  Зібрати образ і запустити в ньому контейнер:
+\begin{lstlisting}[escapeinside={<@}{@>}]
+podman build -t zpeak-ci -f ci/Dockerfile .    <@\cicomment{-t: назва образу}@>
+podman run --rm -it zpeak-ci bash              <@\cicomment{-{}-rm: потім видалити}@>
+\end{lstlisting}
+  \begin{itemize}
+    \item \texttt{RUN} виконує звичайні команди, як у терміналі, і зберігає результат в образі
+    \item Замість \texttt{podman} можна писати \texttt{docker}: команди ті самі
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Готовий образ: швидше, простіше, дешевше}
+  Без готового образу \textbf{кожне} завдання CI щоразу встановлює ROOT, компілятори, \dots
+  \medskip
+
+  \centering
+  \begin{tabular}{lr}
+    \toprule
+    Завдання CI для zpeak (Fedora, GCC) & Час* \\
+    \midrule
+    Чиста Fedora: встановити все, зібрати, протестувати & 41 с \\
+    Готовий образ: зібрати, протестувати & \textbf{6 с} \\
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  {\scriptsize * Один вимір на звичайному комп'ютері; завантаження образу не враховано}
+  \vfill
+  \raggedright
+  \begin{alertblock}{Час CI = гроші}
+    Помножте різницю на кількість завдань і комітів. А ще менше залежність від мережі:
+    CI не впаде через недоступне сховище пакетів.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Контейнери: добрі й погані звички}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Добре}
+        \begin{itemize}
+          \item Короткий Dockerfile у git
+          \item Офіційний базовий образ
+          \item Конкретна версія: \texttt{fedora:45}
+          \item Лише потрібні пакети
+          \item Регулярно перезбирати: оновлення безпеки
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Погано}
+        \begin{itemize}
+          \item Паролі й ключі в образі: їх побачать усі
+          \item Зміни вручну всередині контейнера
+          \item Образ, який ніхто не вміє відтворити
+          \item Невідомі образи з інтернету
+          \item Десятки гігабайтів <<про всяк випадок>>
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+  \vfill
+  \texttt{latest} корисний у нічних збірках, щоб рано помітити проблеми з новими версіями,
+  але результат з ним не відтворити.
+\end{frame}
+
+\begin{frame}{Особиста думка: контейнеру місце в CI}
+  \begin{itemize}
+    \item \textbf{Не збирайте образи вручну}: за рік ніхто не згадає, як це робили
+    \item \textbf{Не пишіть складних речей у Dockerfile}: у користувачів немає таких
+      складних налаштувань. Якщо код збирається лише у вашому контейнері, проблема в коді
+    \item Dockerfile --- це простий список пакетів, який легко встановити і без контейнера
+    \item \textbf{На комп'ютері розробника контейнер не потрібен}: добрі програми пишуть
+      ті, хто сам ними користується, у звичайній системі, як усі користувачі
+    \item \textbf{Контейнер не має бути єдиним середовищем}, де ваша програма працює,
+      і не має бути основним способом її запускати
+  \end{itemize}
+  \vfill
+  \begin{alertblock}{Висновок}
+    Контейнер має жити на сервері CI, тому і збирати його має \textbf{сама CI}.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Як збирати контейнер у CI: загальний принцип}
+  \begin{enumerate}
+    \item Dockerfile лежить у git поруч з кодом
+    \item \textbf{Перший етап} CI збирає образ і кладе його у сховище (registry) проєкту
+    \item \textbf{Наступні етапи} беруть готовий образ: збірка, тести
+  \end{enumerate}
+  \medskip
+  \centering
+  \small
+  \begin{tabular}{L{0.30\textwidth}L{0.58\textwidth}}
+    \toprule
+    Коли & Що робить CI \\
+    \midrule
+    \textbf{Змінився Dockerfile} & збирає новий образ \\
+    \addlinespace
+    \textbf{За розкладом}, наприклад щотижня & перезбирає всі образи, навіть без змін: оновлення
+      безпеки, нові версії компіляторів і бібліотек \\
+    \addlinespace
+    Dockerfile змінено у merge request & збирає образ з \textbf{тимчасовою} назвою лише для
+      цього запиту: помилка не зламає CI всім іншим \\
+    \addlinespace
+    Змінився лише код & \textbf{нічого не збирає}, бере готовий образ: швидко і дешево \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}[fragile]{Як це зроблено у Sherpa}
+  Спрощено~\cite{SherpaCI}; так само для CentOS і Archlinux:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize,escapeinside={<@}{@>}]
+stages: [build_docker_image, build]
+
+build_image_Fedora44:
+  stage: build_docker_image
+  image: {name: "gcr.io/kaniko-project/executor:v1.24.0-debug", entrypoint: [""]}
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"          <@\cicomment{за розкладом, щотижня}@>
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [CI/*/Dockerfile*]                    <@\cicomment{змінився Dockerfile}@>
+  script:
+    - /kaniko/executor --context $CI_PROJECT_DIR
+      --dockerfile CI/Fedora/Dockerfile44
+      --destination $CI_REGISTRY_IMAGE:Fedora_44
+
+build_Fedora44:
+  stage: build
+  image: $CI_REGISTRY_IMAGE:Fedora_44                <@\cicomment{готовий образ}@>
+  script: [cmake -S . -B sherpa-files, cmake --build sherpa-files]
+\end{lstlisting}
+  У merge request до назви образу додають \texttt{-mr} і номер запиту.
+\end{frame}
+
+\begin{frame}[fragile]{Мінімальний варіант для GitLab і GitHub}
+  Той самий принцип для маленького проєкту з одним Dockerfile:
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      GitLab (Buildah~\cite{Buildah}):
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+container:
+  image: quay.io/buildah/stable
+  variables:
+    STORAGE_DRIVER: vfs
+    BUILDAH_ISOLATION: chroot
+    IMG: $CI_REGISTRY_IMAGE/ci:latest
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - changes: [ci/Dockerfile]
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | buildah login
+      -u "$CI_REGISTRY_USER" --password-stdin
+      $CI_REGISTRY
+    - buildah build -t $IMG -f ci/Dockerfile .
+    - buildah push $IMG
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      GitHub:
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+on:
+  schedule: [{cron: "0 1 * * *"}]
+  push:
+    paths: [ci/Dockerfile]
+permissions: {contents: read, packages: write}
+env:
+  IMG: ghcr.io/${{ github.repository }}/ci:latest
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" |
+          docker login ghcr.io
+          -u ${{ github.actor }} --password-stdin
+      - run: docker build -t $IMG -f ci/Dockerfile .
+      - run: docker push $IMG
+\end{lstlisting}
+    \end{column}
+  \end{columns}
+  \medskip
+  Пароль видає сам сайт на час завдання. Далі в інших завданнях: \texttt{image:} або
+  \texttt{container:} з цією назвою.
+\end{frame}
+
+\begin{frame}[allowframebreaks]{Література}
+  \scriptsize
+  \bibliographystyle{unsrturl}
+  \bibliography{refs}
+\end{frame}
+
+\end{document}
