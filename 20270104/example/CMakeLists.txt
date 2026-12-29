@@ -36,6 +36,7 @@ endif()
 
 # --- Installation ---------------------------------------------------------
 install(TARGETS zpeak RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 # --- Documentation: cmake --build <dir> --target docs ---------------------
 find_package(Doxygen QUIET)

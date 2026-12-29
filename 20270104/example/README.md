@@ -43,6 +43,7 @@ cmake --install zpeak-files --prefix ~/zpeak-install
 | `CMakeLists.txt` | збірка |
 | `.github/workflows/ci.yml`, `.gitlab-ci.yml` | CI для GitHub і GitLab |
 | `ci/` | скрипти, спільні для обох CI, і `Dockerfile` для готового образу |
+| `LICENSE` | ліцензія |
 
 ## CI
 
@@ -53,3 +54,8 @@ GitHub і GitLab шукають файли CI лише у **корені** ре�
 cp -r example ~/zpeak && cd ~/zpeak
 git init && git add . && git commit -m "Add zpeak example"
 ```
+
+## Ліцензія
+
+BSD 3-Clause, див. [LICENSE](LICENSE). Код можна вільно використовувати, змінювати й
+поширювати, якщо зберегти текст ліцензії та ім'я автора.
